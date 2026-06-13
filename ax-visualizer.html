@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ax — Phép biến đổi tuyến tính</title>
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #17171a;
+    --surface2: #1e1e23;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8e6e1;
+    --muted: #888580;
+    --dim: #555250;
+    --blue: #4d9de0;
+    --blue-dim: rgba(77,157,224,0.18);
+    --gold: #e6b84a;
+    --gold-dim: rgba(230,184,74,0.15);
+    --red: #e0604d;
+    --red-dim: rgba(224,96,77,0.15);
+    --green: #4dba8c;
+    --green-dim: rgba(77,186,140,0.15);
+    --purple: #9b7fe8;
+    --purple-dim: rgba(155,127,232,0.15);
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    padding: 16px 24px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-badge {
+    background: var(--blue-dim);
+    border: 0.5px solid var(--blue);
+    color: var(--blue);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  .header-formula {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .header-formula span { color: var(--gold); }
+
+  main {
+    flex: 1;
+    display: flex;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .canvas-area {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .overlay-info {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    background: rgba(15,15,17,0.85);
+    border: 0.5px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 2;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+
+  .overlay-info .lbl { color: var(--muted); font-size: 11px; }
+  .v-x { color: var(--blue); }
+  .v-ax { color: var(--gold); }
+  .v-e1 { color: var(--red); }
+  .v-e2 { color: var(--green); }
+  .v-eig { color: var(--purple); }
+
+  .hint-drag {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: var(--dim);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    border-left: 0.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .panel {
+    padding: 16px;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .panel-title {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .mat-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .bracket {
+    font-size: 52px;
+    font-weight: 200;
+    color: var(--muted);
+    line-height: 1;
+    font-family: var(--mono);
+    user-select: none;
+  }
+
+  .mat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .mat-input {
+    width: 56px;
+    height: 36px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .mat-input:focus {
+    border-color: var(--blue);
+  }
+
+  .presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .preset-btn {
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 6px 4px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--border2);
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .preset-btn.active {
+    border-color: var(--blue);
+    color: var(--blue);
+    background: var(--blue-dim);
+  }
+
+  .vec-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .vec-label {
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 20px;
+    flex-shrink: 0;
+  }
+
+  .vec-inputs {
+    display: flex;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .vec-input {
+    flex: 1;
+    height: 32px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .vec-input:focus { border-color: var(--blue); }
+
+  .result-block {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 2;
+  }
+
+  .calc-step {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    line-height: 1.9;
+    margin-top: 8px;
+    background: var(--surface);
+    border-radius: 6px;
+    padding: 8px 10px;
+    border-left: 2px solid var(--border2);
+  }
+
+  .toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-label {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .toggle-track {
+    width: 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .toggle-track.on {
+    background: var(--blue);
+    border-color: var(--blue);
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .toggle-track.on .toggle-thumb {
+    transform: translateX(12px);
+    background: #fff;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .stat-card {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--dim);
+    margin-bottom: 2px;
+    font-family: var(--mono);
+  }
+
+  .stat-val {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .stat-val.good { color: var(--green); }
+  .stat-val.bad { color: var(--red); }
+  .stat-val.warn { color: var(--gold); }
+
+  .eig-block {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.9;
+    margin-top: 6px;
+  }
+
+  .eig-block b { color: var(--purple); font-weight: 400; }
+
+  footer {
+    padding: 10px 24px;
+    border-top: 0.5px solid var(--border);
+    font-size: 11px;
+    color: var(--dim);
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .legend-line {
+    width: 18px;
+    height: 2px;
+    border-radius: 1px;
+  }
+
+  @media (max-width: 600px) {
+    main { flex-direction: column; }
+    .sidebar { width: 100%; border-left: none; border-top: 0.5px solid var(--border); }
+    .canvas-area { height: 55vw; min-height: 280px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span style="color:var(--gold)">Ax</span>
+    <span style="color:var(--muted)">=</span>
+    <span>b</span>
+    <span class="logo-badge">Linear Transform</span>
+  </div>
+  <div class="header-formula">
+    <span id="hf-formula">A·x = Ax</span>
+  </div>
+</header>
+
+<main>
+  <div class="canvas-area">
+    <canvas id="cv"></canvas>
+    <div class="overlay-info" id="overlay">
+      <div class="lbl">vector đầu vào</div>
+      <div class="v-x" id="ov-x">x = [1.00, 1.00]</div>
+      <div class="lbl" style="margin-top:4px">kết quả Ax</div>
+      <div class="v-ax" id="ov-ax">Ax = [3.00, 2.00]</div>
+      <div class="lbl" style="margin-top:4px">độ dài</div>
+      <div id="ov-len" style="color:var(--muted)">|x|=1.41  |Ax|=3.61</div>
+    </div>
+    <div class="hint-drag" id="hint">Kéo mũi tên xanh — hoặc nhập vector bên phải</div>
+  </div>
+
+  <div class="sidebar">
+
+    <div class="panel">
+      <div class="panel-title">Ma trận A</div>
+      <div class="mat-wrap">
+        <span class="bracket">[</span>
+        <div class="mat-grid">
+          <input class="mat-input" id="ma" value="2" oninput="onMatInput()">
+          <input class="mat-input" id="mb" value="1" oninput="onMatInput()">
+          <input class="mat-input" id="mc" value="0.5" oninput="onMatInput()">
+          <input class="mat-input" id="md" value="1.5" oninput="onMatInput()">
+        </div>
+        <span class="bracket">]</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Preset</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="setMat(1,0,0,1,this)">Identity</button>
+        <button class="preset-btn" onclick="setMat(2,0,0,2,this)">Scale ×2</button>
+        <button class="preset-btn" onclick="setMat(0,-1,1,0,this)">Rotate 90°</button>
+        <button class="preset-btn" onclick="setMat(1,1,0,1,this)">Shear</button>
+        <button class="preset-btn" onclick="setMat(-1,0,0,1,this)">Reflect X</button>
+        <button class="preset-btn" onclick="setMat(1,0,0,0,this)">Project</button>
+        <button class="preset-btn active" onclick="setMat(2,1,0.5,1.5,this)">Custom</button>
+        <button class="preset-btn" onclick="setMat(3,1,1,3,this)">Symmetric</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Vector x</div>
+      <div class="vec-row">
+        <span class="vec-label v-x">x =</span>
+        <div class="vec-inputs">
+          <input class="vec-input" id="vx" value="1.0" oninput="onVecInput()" placeholder="x₁">
+          <input class="vec-input" id="vy" value="1.0" oninput="onVecInput()" placeholder="x₂">
+        </div>
+      </div>
+      <div class="result-block">
+        <div><span class="v-ax">Ax</span> = <span id="res-val" class="v-ax">[ 3.00, 2.00 ]</span></div>
+      </div>
+      <div class="calc-step" id="calc-step"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Thông số</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">det(A)</div>
+          <div class="stat-val" id="st-det">2.50</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">trace(A)</div>
+          <div class="stat-val" id="st-tr">3.50</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">rank(A)</div>
+          <div class="stat-val" id="st-rank">2</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">|Ax| / |x|</div>
+          <div class="stat-val" id="st-stretch">2.55</div>
+        </div>
+      </div>
+      <div class="eig-block" id="eig-block">λ₁ = ... λ₂ = ...</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Hiển thị</div>
+      <div class="toggles">
+        <div class="toggle-row" onclick="toggle('showGrid')">
+          <span class="toggle-label"><span class="dot" style="background:rgba(180,180,210,0.4)"></span>Lưới gốc</span>
+          <div class="toggle-track on" id="tog-showGrid"><div class="toggle-thumb"></div></div>
+        </div>
+        <div class="toggle-row" onclick="toggle('showTransGrid')">
+          <span class="toggle-label"><span class="dot" style="background:var(--blue)"></span>Lưới biến đổi</span>
+          <div class="toggle-track on" id="tog-showTransGrid"><div class="toggle-thumb"></div></div>
+        </div>
+        <div class="toggle-row" onclick="toggle('showBasis')">
+          <span class="toggle-label"><span class="dot" style="background:var(--red)"></span>Ae₁, Ae₂ (cột A)</span>
+          <div class="toggle-track on" id="tog-showBasis"><div class="toggle-thumb"></div></div>
+        </div>
+        <div class="toggle-row" onclick="toggle('showEigen')">
+          <span class="toggle-label"><span class="dot" style="background:var(--purple)"></span>Eigenvectors</span>
+          <div class="toggle-track on" id="tog-showEigen"><div class="toggle-thumb"></div></div>
+        </div>
+        <div class="toggle-row" onclick="toggle('showTrace')">
+          <span class="toggle-label"><span class="dot" style="background:rgba(255,255,255,0.2)"></span>Đường nối x → Ax</span>
+          <div class="toggle-track on" id="tog-showTrace"><div class="toggle-thumb"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="legend-item"><div class="legend-line" style="background:var(--blue)"></div><span>x (input)</span></div>
+  <div class="legend-item"><div class="legend-line" style="background:var(--gold)"></div><span>Ax (output)</span></div>
+  <div class="legend-item"><div class="legend-line" style="background:var(--red)"></div><span>Ae₁ (cột 1)</span></div>
+  <div class="legend-item"><div class="legend-line" style="background:var(--green)"></div><span>Ae₂ (cột 2)</span></div>
+  <div class="legend-item"><div class="legend-line" style="background:var(--purple); border-top: 1px dashed var(--purple); height:0"></div><span>Eigenvectors</span></div>
+</footer>
+
+<script>
+const CV = document.getElementById('cv');
+const ctx = CV.getContext('2d');
+
+let vx = 1, vy = 1;
+let dragging = false;
+let W, H, CX, CY, SC;
+
+const opts = {
+  showGrid: true,
+  showTransGrid: true,
+  showBasis: true,
+  showEigen: true,
+  showTrace: true,
+};
+
+function toggle(key) {
+  opts[key] = !opts[key];
+  const t = document.getElementById('tog-' + key);
+  t.classList.toggle('on', opts[key]);
+  redraw();
+}
+
+function resize() {
+  const rect = CV.parentElement.getBoundingClientRect();
+  CV.width = rect.width * devicePixelRatio;
+  CV.height = rect.height * devicePixelRatio;
+  CV.style.width = rect.width + 'px';
+  CV.style.height = rect.height + 'px';
+  W = CV.width; H = CV.height;
+  CX = W / 2; CY = H / 2;
+  SC = Math.min(W, H) / 10;
+  redraw();
+}
+
+function getA() {
+  return {
+    a: parseFloat(document.getElementById('ma').value) || 0,
+    b: parseFloat(document.getElementById('mb').value) || 0,
+    c: parseFloat(document.getElementById('mc').value) || 0,
+    d: parseFloat(document.getElementById('md').value) || 0,
+  };
+}
+
+function mul(a, b, c, d, x, y) { return [a*x + b*y, c*x + d*y]; }
+
+function toSc(x, y) { return [CX + x * SC, CY - y * SC]; }
+function fromSc(sx, sy) { return [(sx - CX) / SC, -(sy - CY) / SC]; }
+
+function setMat(a, b, c, d, btn) {
+  document.getElementById('ma').value = a;
+  document.getElementById('mb').value = b;
+  document.getElementById('mc').value = c;
+  document.getElementById('md').value = d;
+  document.querySelectorAll('.preset-btn').forEach(el => el.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  redraw();
+}
+
+function onMatInput() {
+  document.querySelectorAll('.preset-btn').forEach(el => el.classList.remove('active'));
+  redraw();
+}
+
+function onVecInput() {
+  vx = parseFloat(document.getElementById('vx').value) || 0;
+  vy = parseFloat(document.getElementById('vy').value) || 0;
+  redraw();
+}
+
+function drawArrow(x1, y1, x2, y2, color, lineW = 2, dashed = false, alpha = 1) {
+  const [sx1, sy1] = toSc(x1, y1);
+  const [sx2, sy2] = toSc(x2, y2);
+  const dx = sx2 - sx1, dy = sy2 - sy1;
+  const len = Math.sqrt(dx*dx + dy*dy);
+  if (len < 2) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineW;
+  if (dashed) ctx.setLineDash([6 * devicePixelRatio, 4 * devicePixelRatio]);
+  ctx.beginPath();
+  ctx.moveTo(sx1, sy1);
+  ctx.lineTo(sx2, sy2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const hs = 10 * devicePixelRatio;
+  const ang = Math.atan2(dy, dx);
+  ctx.beginPath();
+  ctx.moveTo(sx2, sy2);
+  ctx.lineTo(sx2 - hs * Math.cos(ang - 0.38), sy2 - hs * Math.sin(ang - 0.38));
+  ctx.moveTo(sx2, sy2);
+  ctx.lineTo(sx2 - hs * Math.cos(ang + 0.38), sy2 - hs * Math.sin(ang + 0.38));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getEigen(a, b, c, d) {
+  const tr = a + d, det = a*d - b*c;
+  const disc = tr*tr - 4*det;
+  if (disc < 0) return null;
+  const sq = Math.sqrt(disc);
+  const l1 = (tr + sq) / 2, l2 = (tr - sq) / 2;
+  function evec(lam) {
+    let ex, ey;
+    if (Math.abs(b) > 1e-9) { ex = b; ey = lam - a; }
+    else if (Math.abs(lam - a) > 1e-9) { ex = lam - a; ey = c; }
+    else { ex = 1; ey = 0; }
+    const len = Math.sqrt(ex*ex + ey*ey);
+    return [ex/len, ey/len];
+  }
+  return { l1, l2, v1: evec(l1), v2: evec(l2) };
+}
+
+function redraw() {
+  if (!W) return;
+  const { a, b, c, d } = getA();
+  const [ax, ay] = mul(a, b, c, d, vx, vy);
+  const det = a*d - b*c;
+  const tr = a + d;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const gridLW = 0.5 * devicePixelRatio;
+
+  if (opts.showGrid) {
+    ctx.strokeStyle = 'rgba(180,180,210,0.12)';
+    ctx.lineWidth = gridLW;
+    for (let i = -12; i <= 12; i++) {
+      ctx.beginPath();
+      ctx.moveTo(CX + i*SC, 0); ctx.lineTo(CX + i*SC, H); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, CY + i*SC); ctx.lineTo(W, CY + i*SC); ctx.stroke();
+    }
+  }
+
+  if (opts.showTransGrid) {
+    ctx.strokeStyle = 'rgba(77,157,224,0.18)';
+    ctx.lineWidth = gridLW;
+    for (let i = -10; i <= 10; i++) {
+      ctx.beginPath();
+      const [x0,y0] = toSc(...mul(a,b,c,d, i, -10));
+      const [x1,y1] = toSc(...mul(a,b,c,d, i,  10));
+      ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+      ctx.beginPath();
+      const [x2,y2] = toSc(...mul(a,b,c,d,-10, i));
+      const [x3,y3] = toSc(...mul(a,b,c,d, 10, i));
+      ctx.moveTo(x2,y2); ctx.lineTo(x3,y3); ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = devicePixelRatio;
+  ctx.beginPath(); ctx.moveTo(0, CY); ctx.lineTo(W, CY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(CX, 0); ctx.lineTo(CX, H); ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.font = `${10*devicePixelRatio}px sans-serif`;
+  ctx.textAlign = 'center';
+  for (let i = -5; i <= 5; i++) {
+    if (i === 0) continue;
+    ctx.fillText(i, CX + i*SC, CY + 14*devicePixelRatio);
+    ctx.fillText(-i, CX + 4*devicePixelRatio, CY - i*SC + 4*devicePixelRatio);
+  }
+
+  if (opts.showEigen) {
+    const eig = getEigen(a, b, c, d);
+    if (eig) {
+      [eig.v1, eig.v2].forEach(v => {
+        const r = 6;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(155,127,232,0.5)';
+        ctx.lineWidth = 1.2 * devicePixelRatio;
+        ctx.setLineDash([6*devicePixelRatio, 4*devicePixelRatio]);
+        ctx.beginPath();
+        const [sx1,sy1] = toSc(-v[0]*r, -v[1]*r);
+        const [sx2,sy2] = toSc(v[0]*r, v[1]*r);
+        ctx.moveTo(sx1,sy1); ctx.lineTo(sx2,sy2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      });
+    }
+  }
+
+  if (opts.showBasis) {
+    const [e1x,e1y] = mul(a,b,c,d,1,0);
+    const [e2x,e2y] = mul(a,b,c,d,0,1);
+    drawArrow(0,0,e1x,e1y,'rgba(224,96,77,0.7)', 1.5*devicePixelRatio, false, 0.8);
+    drawArrow(0,0,e2x,e2y,'rgba(77,186,140,0.7)', 1.5*devicePixelRatio, false, 0.8);
+    ctx.font = `${10*devicePixelRatio}px sans-serif`;
+    ctx.fillStyle = 'rgba(224,96,77,0.8)';
+    const [se1x,se1y] = toSc(e1x,e1y);
+    ctx.textAlign = 'left';
+    ctx.fillText('Ae₁', se1x + 5*devicePixelRatio, se1y - 4*devicePixelRatio);
+    ctx.fillStyle = 'rgba(77,186,140,0.8)';
+    const [se2x,se2y] = toSc(e2x,e2y);
+    ctx.fillText('Ae₂', se2x + 5*devicePixelRatio, se2y - 4*devicePixelRatio);
+  }
+
+  if (opts.showTrace) {
+    const [svx,svy] = toSc(vx,vy);
+    const [sax,say] = toSc(ax,ay);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = devicePixelRatio;
+    ctx.setLineDash([5*devicePixelRatio,4*devicePixelRatio]);
+    ctx.beginPath(); ctx.moveTo(svx,svy); ctx.lineTo(sax,say); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  drawArrow(0,0,ax,ay,'#e6b84a', 2.5*devicePixelRatio);
+  drawArrow(0,0,vx,vy,'#4d9de0', 2.5*devicePixelRatio);
+
+  const [svx,svy] = toSc(vx,vy);
+  ctx.beginPath();
+  ctx.arc(svx, svy, 7*devicePixelRatio, 0, Math.PI*2);
+  ctx.strokeStyle = '#4d9de0';
+  ctx.lineWidth = 2*devicePixelRatio;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(77,157,224,0.2)';
+  ctx.fill();
+
+  ctx.fillStyle = '#4d9de0';
+  ctx.font = `500 ${12*devicePixelRatio}px sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.fillText('x', svx + 9*devicePixelRatio, svy - 6*devicePixelRatio);
+
+  const [sax,say] = toSc(ax,ay);
+  ctx.fillStyle = '#e6b84a';
+  ctx.fillText('Ax', sax + 9*devicePixelRatio, say - 6*devicePixelRatio);
+
+  ctx.beginPath(); ctx.arc(CX, CY, 3*devicePixelRatio, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+
+  const lenX = Math.sqrt(vx*vx + vy*vy);
+  const lenAx = Math.sqrt(ax*ax + ay*ay);
+  const stretch = lenX > 0.001 ? lenAx / lenX : 0;
+
+  document.getElementById('ov-x').textContent = `x = [${vx.toFixed(2)}, ${vy.toFixed(2)}]`;
+  document.getElementById('ov-ax').textContent = `Ax = [${ax.toFixed(2)}, ${ay.toFixed(2)}]`;
+  document.getElementById('ov-len').textContent = `|x|=${lenX.toFixed(2)}  |Ax|=${lenAx.toFixed(2)}`;
+
+  document.getElementById('res-val').textContent = `[ ${ax.toFixed(2)}, ${ay.toFixed(2)} ]`;
+
+  document.getElementById('vx').value = vx.toFixed(2);
+  document.getElementById('vy').value = vy.toFixed(2);
+
+  document.getElementById('calc-step').innerHTML =
+    `<span style="color:var(--muted)">${a}·${vx.toFixed(2)} + ${b}·${vy.toFixed(2)} = <b style="color:var(--gold)">${ax.toFixed(2)}</b></span><br>` +
+    `<span style="color:var(--muted)">${c}·${vx.toFixed(2)} + ${d}·${vy.toFixed(2)} = <b style="color:var(--gold)">${ay.toFixed(2)}</b></span>`;
+
+  const detEl = document.getElementById('st-det');
+  detEl.textContent = det.toFixed(2);
+  detEl.className = 'stat-val ' + (Math.abs(det) < 0.05 ? 'bad' : det < 0 ? 'warn' : 'good');
+
+  document.getElementById('st-tr').textContent = tr.toFixed(2);
+  document.getElementById('st-rank').textContent = Math.abs(det) < 0.05 ? '1 (singular)' : '2';
+  document.getElementById('st-stretch').textContent = stretch.toFixed(2) + '×';
+
+  document.getElementById('hf-formula').innerHTML =
+    `[${a},${b};${c},${d}] · [${vx.toFixed(1)},${vy.toFixed(1)}] = [${ax.toFixed(2)},${ay.toFixed(2)}]`;
+
+  const eig = getEigen(a, b, c, d);
+  if (eig) {
+    document.getElementById('eig-block').innerHTML =
+      `<b>λ₁ = ${eig.l1.toFixed(3)}</b>  v₁ = [${eig.v1[0].toFixed(2)}, ${eig.v1[1].toFixed(2)}]<br>` +
+      `<b>λ₂ = ${eig.l2.toFixed(3)}</b>  v₂ = [${eig.v2[0].toFixed(2)}, ${eig.v2[1].toFixed(2)}]<br>` +
+      `<span style="color:var(--dim)">λ₁·λ₂ = ${(eig.l1*eig.l2).toFixed(2)} = det</span>`;
+  } else {
+    document.getElementById('eig-block').innerHTML =
+      '<span style="color:var(--red)">Eigenvalues phức — ma trận xoay không gian</span>';
+  }
+}
+
+function getPosFromEvent(e) {
+  const rect = CV.getBoundingClientRect();
+  const dpr = devicePixelRatio;
+  const scaleX = (CV.width / dpr) / rect.width;
+  const scaleY = (CV.height / dpr) / rect.height;
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const px = (clientX - rect.left) * scaleX * dpr;
+  const py = (clientY - rect.top) * scaleY * dpr;
+  return [px, py];
+}
+
+function nearTip(px, py) {
+  const [tx, ty] = toSc(vx, vy);
+  return Math.sqrt((px-tx)**2 + (py-ty)**2) < 18 * devicePixelRatio;
+}
+
+CV.addEventListener('mousedown', e => {
+  const [px,py] = getPosFromEvent(e);
+  if (nearTip(px, py)) { dragging = true; CV.style.cursor = 'grabbing'; }
+});
+CV.addEventListener('mousemove', e => {
+  const [px,py] = getPosFromEvent(e);
+  if (dragging) {
+    [vx, vy] = fromSc(px, py);
+    vx = Math.round(vx * 10) / 10;
+    vy = Math.round(vy * 10) / 10;
+    redraw();
+  } else {
+    CV.style.cursor = nearTip(px, py) ? 'grab' : 'crosshair';
+  }
+});
+CV.addEventListener('mouseup', () => { dragging = false; CV.style.cursor = 'crosshair'; });
+CV.addEventListener('mouseleave', () => { dragging = false; });
+
+CV.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const [px,py] = getPosFromEvent(e);
+  if (nearTip(px, py)) dragging = true;
+}, { passive: false });
+CV.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (dragging) {
+    const [px,py] = getPosFromEvent(e);
+    [vx, vy] = fromSc(px, py);
+    vx = Math.round(vx * 10) / 10;
+    vy = Math.round(vy * 10) / 10;
+    redraw();
+  }
+}, { passive: false });
+CV.addEventListener('touchend', () => { dragging = false; });
+
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>
